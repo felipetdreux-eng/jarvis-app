@@ -34,7 +34,8 @@ function setStamp(lp) {
   try { const st = fs.statSync(lp); const d = st.mtime; stamp = 'interface de ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' (' + path.basename(cfg.vault) + ')'; } catch (e) { stamp = ''; }
   buildMenu();
 }
-function localPage() { if (!cfg || !cfg.vault) return null; const p = path.join(cfg.vault, 'Horizonte', 'parede.html'); return fs.existsSync(p) ? p : null; }
+function localPage() { if (cfg && cfg.vault) { const p = path.join(cfg.vault, 'Horizonte', 'parede.html'); if (fs.existsSync(p)) return p; } const d = path.join(__dirname, 'demo', 'parede.html'); return fs.existsSync(d) ? d : null; }
+const ownerFix = t => (cfg && cfg.vault) ? t : t.replace('do Felipe (18 anos, Rio de Janeiro), que estuda matematica de 8o ano para a prova de recuperacao', 'do usuario').replace('do Felipe (18 anos, Rio de Janeiro)', 'do usuario');
 // ---- favoritos do Chrome (lidos do disco, so no seu computador) ----
 function chromeBookmarks() {
   const home = app.getPath('home');
@@ -179,7 +180,7 @@ ipcMain.handle('chat-send', async (_e, input, mode) => {
       for (const m of order.slice(0, 6)) {
         try {
           r = await net.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, signal: AbortSignal.timeout(12000),
-            body: JSON.stringify(study ? { systemInstruction: { parts: [{ text: SYS_STUDY }] }, contents: history } : { systemInstruction: { parts: [{ text: SYS }] }, contents: history, tools: TOOLS }) });
+            body: JSON.stringify(study ? { systemInstruction: { parts: [{ text: ownerFix(SYS_STUDY) }] }, contents: history } : { systemInstruction: { parts: [{ text: ownerFix(SYS) }] }, contents: history, tools: TOOLS }) });
           j = await r.json();
         } catch (e) { r = null; lastErr = m + ': sem resposta em 12s'; if (m === gemOk) gemOk = ''; continue; }
         if (r.status === 404 || r.status === 429 || r.status >= 500) { lastErr = m + ': ' + r.status; if (m === gemOk) gemOk = ''; continue; }
