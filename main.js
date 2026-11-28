@@ -34,8 +34,27 @@ function setStamp(lp) {
   try { const st = fs.statSync(lp); const d = st.mtime; stamp = 'interface de ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' (' + path.basename(cfg.vault) + ')'; } catch (e) { stamp = ''; }
   buildMenu();
 }
-function localPage() { if (cfg && cfg.vault) { const p = path.join(cfg.vault, 'Horizonte', 'parede.html'); if (fs.existsSync(p)) return p; } const d = path.join(__dirname, 'demo', 'parede.html'); return fs.existsSync(d) ? d : null; }
-const ownerFix = t => (cfg && cfg.vault) ? t : t.replace('do Felipe (18 anos, Rio de Janeiro), que estuda matematica de 8o ano para a prova de recuperacao', 'do usuario').replace('do Felipe (18 anos, Rio de Janeiro)', 'do usuario');
+function ownPage() { if (!cfg || !cfg.vault) return null; const p = path.join(cfg.vault, 'Horizonte', 'parede.html'); return fs.existsSync(p) ? p : null; }
+function genPage() { // vault de outra pessoa: monta a esfera/galaxia a partir das notas .md
+  try {
+    const tpl = fs.readFileSync(path.join(__dirname, 'demo', 'parede.html'), 'utf8');
+    const rels = []; walk(cfg.vault, cfg.vault, rels); const seen = new Set(); const notes = [];
+    for (const rel of rels.slice(0, 2500)) {
+      let tx = ''; try { tx = fs.readFileSync(path.join(cfg.vault, rel), 'utf8'); } catch (e) { continue; }
+      const id = path.basename(rel, '.md'); if (seen.has(id)) continue; seen.add(id);
+      const parts = rel.split(path.sep); const folder = parts.length > 1 ? parts[0] : 'Raiz';
+      const links = [...new Set([...tx.matchAll(/\[\[([^\]|#\n]+)/g)].map(x => x[1].trim()))];
+      notes.push({ id, folder, status: '', links, ex: '', body: tx.replace(/^---[\s\S]*?---\s*/, '').slice(0, 1500), size: tx.length });
+    }
+    if (!notes.length) return null;
+    const mm = tpl.match(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/); const D = JSON.parse(mm[1]); D.notes = notes;
+    let html = tpl.replace(mm[0], () => '<script id="data" type="application/json">' + JSON.stringify(D).replace(/</g, '\\u003c') + '</script>');
+    html = html.replace("const col=f=>FOL[f]||'#9aa3b5';", () => "const PAL=['#7fe3ff','#ff5fa2','#b9a6ff','#a8e0a2','#ffb36b','#f2a6d2','#ffe08a','#8fd3ff'];const col=f=>{let h=0;for(const c of String(f))h=(h*31+c.charCodeAt(0))>>>0;return PAL[h%PAL.length]};");
+    const out = path.join(app.getPath('userData'), 'vault-page.html'); fs.writeFileSync(out, html); return out;
+  } catch (e) { return null; }
+}
+function localPage() { const o = ownPage(); if (o) return o; if (cfg && cfg.vault) { const g = genPage(); if (g) return g; } const d = path.join(__dirname, 'demo', 'parede.html'); return fs.existsSync(d) ? d : null; }
+const ownerFix = t => ownPage() ? t : t.replace('do Felipe (18 anos, Rio de Janeiro), que estuda matematica de 8o ano para a prova de recuperacao', 'do usuario').replace('do Felipe (18 anos, Rio de Janeiro)', 'do usuario');
 // ---- favoritos do Chrome (lidos do disco, so no seu computador) ----
 function chromeBookmarks() {
   const home = app.getPath('home');
@@ -340,6 +359,7 @@ function buildMenu() {
       { label: 'Editar botoes (abre config.json)', click: () => { if (!fs.existsSync(cfgPath())) saveCfg(cfg); shell.openPath(cfgPath()); } },
       { label: 'Recarregar', accelerator: 'CmdOrCtrl+R', click: () => view && view.webContents.reload() },
       { label: 'Mostrar/esconder dock', click: () => { cfg.dock = !(cfg.dock === true); saveCfg(cfg); win.webContents.send('dock', dockW() > 0); layout(); } },
+      { label: 'Escolher vault do Obsidian...', click: async () => { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: 'Escolha a pasta do vault do Obsidian' }); if (r.canceled || !r.filePaths[0]) return; cfg = Object.assign(cfg || defaults(), { vault: r.filePaths[0] }); saveCfg(cfg); showJarvis(); } },
       { label: 'Ponte com o Claude (arquivos)...', click: () => openBridge() },
       { label: 'Procurar atualizacao', click: () => { cfg.skipVersion = ''; saveCfg(cfg); checkUpdate(); } },
       { label: 'Esconder minhas abas  (Cmd+Alt+H)', click: () => hideOthers() },
