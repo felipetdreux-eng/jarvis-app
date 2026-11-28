@@ -266,8 +266,9 @@ function brResolve(rel) {
 }
 async function brHandle(pedido, id) {
   const tipo = pedido.tipo === 'ler' ? 'ler' : 'listar'; const alvo = String(pedido.caminho || '').slice(0, 300);
-  try { app.focus({ steal: true }); if (process.platform === 'darwin' && app.dock) app.dock.bounce('critical'); } catch (e) {}
-  const choice = await dialog.showMessageBox({ type: 'question', buttons: ['Negar', 'Permitir'], defaultId: 0, cancelId: 0, title: 'Pedido do Claude',
+  const auto = !(cfg.bridge && cfg.bridge.auto === false);
+  if (!auto) { try { app.focus({ steal: true }); if (process.platform === 'darwin' && app.dock) app.dock.bounce('critical'); } catch (e) {} }
+  const choice = auto ? { response: 1 } : await dialog.showMessageBox({ type: 'question', buttons: ['Negar', 'Permitir'], defaultId: 0, cancelId: 0, title: 'Pedido do Claude',
     message: 'O Claude quer ' + (tipo === 'ler' ? 'LER o arquivo' : 'LISTAR a pasta') + ':', detail: (alvo || '(pastas da ponte)') + '\n\nMotivo: ' + String(pedido.motivo || '(nao informado)').slice(0, 300) + '\n\nSe voce nao pediu isso, clique Negar.' });
   let resp = { id, tipo, caminho: alvo, ts: Date.now() };
   if (choice.response !== 1) resp.status = 'negado';
@@ -297,7 +298,7 @@ function openBridge() {
   brWin = new BrowserWindow({ width: 520, height: 520, title: 'Ponte com o Claude', backgroundColor: '#06080c', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true } });
   brWin.setMenuBarVisibility(false); brWin.loadFile('bridge.html');
 }
-ipcMain.handle('bridge-get', () => ({ repo: cfg.bridge && cfg.bridge.repo || '', folders: cfg.bridge && cfg.bridge.folders || [], on: !!(cfg.bridge && cfg.bridgeToken), status: brStatus, versao: app.getVersion() }));
+ipcMain.handle('bridge-get', () => ({ repo: cfg.bridge && cfg.bridge.repo || '', folders: cfg.bridge && cfg.bridge.folders || [], auto: !(cfg.bridge && cfg.bridge.auto === false), on: !!(cfg.bridge && cfg.bridgeToken), status: brStatus, versao: app.getVersion() }));
 ipcMain.handle('bridge-now', async () => { brSeen.clear(); await brPoll(); return brStatus; });
 ipcMain.handle('bridge-pick', async () => { const r = await dialog.showOpenDialog(brWin || win, { properties: ['openDirectory'], title: 'Pasta que o Claude pode consultar' }); return r.canceled ? '' : r.filePaths[0]; });
 ipcMain.handle('bridge-save', (_e, o) => {
@@ -305,7 +306,7 @@ ipcMain.handle('bridge-save', (_e, o) => {
   if (!o || !/^[\w.-]+\/[\w.-]+$/.test(o.repo || '')) return 'Repositorio invalido (use dono/nome).';
   const folders = (o.folders || []).filter(f => typeof f === 'string' && fs.existsSync(f)).slice(0, 8);
   if (!folders.length) return 'Escolha ao menos uma pasta.';
-  cfg.bridge = { repo: o.repo, folders };
+  cfg.bridge = { repo: o.repo, folders, auto: o.auto !== false };
   if (o.token) { if (!safeStorage.isEncryptionAvailable()) return 'Este computador nao permite guardar o token com seguranca.'; cfg.bridgeToken = safeStorage.encryptString(o.token).toString('base64'); }
   if (!cfg.bridgeToken) return 'Cole o token.'; saveCfg(cfg); brSeen.clear(); setTimeout(brPoll, 1000); return 'Ponte ligada. Consulta a cada 30 segundos enquanto o Jarvis estiver aberto.';
 });
