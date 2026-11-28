@@ -83,7 +83,7 @@ function showJarvis() {
   view.webContents.on('console-message', (_e, _l, msg) => { if (msg === '__JARVIS__hide') hideOthers(); else if (msg === '__JARVIS__show') showOthers(); else if (msg === '__JARVIS__chat') openChat(); });
   if (lp) {
     const go = () => { setStamp(lp); view.webContents.loadFile(lp); };
-    if (fs.existsSync(path.join(cfg.vault, '.git'))) require('child_process').execFile('git', ['-C', cfg.vault, 'pull', '--ff-only'], { timeout: 15000 }, () => go()); else go();
+    if (cfg.vault && fs.existsSync(path.join(cfg.vault, '.git'))) require('child_process').execFile('git', ['-C', cfg.vault, 'pull', '--ff-only'], { timeout: 15000 }, () => go()); else go();
   } else if (cfg.url) view.webContents.loadURL(cfg.url);
 }
 
