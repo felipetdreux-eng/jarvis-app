@@ -54,6 +54,7 @@ function genPage() { // vault de outra pessoa: monta a esfera/galaxia a partir d
   } catch (e) { return null; }
 }
 function localPage() { const o = ownPage(); if (o) return o; if (cfg && cfg.vault) { const g = genPage(); if (g) return g; } const d = path.join(__dirname, 'demo', 'parede.html'); return fs.existsSync(d) ? d : null; }
+async function pickVault() { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: 'Escolha a pasta do vault do Obsidian' }); if (r.canceled || !r.filePaths[0]) return; cfg = Object.assign(cfg || defaults(), { vault: r.filePaths[0] }); saveCfg(cfg); showJarvis(); }
 const ownerFix = t => ownPage() ? t : t.replace('do Felipe (18 anos, Rio de Janeiro), que estuda matematica de 8o ano para a prova de recuperacao', 'do usuario').replace('do Felipe (18 anos, Rio de Janeiro)', 'do usuario');
 // ---- favoritos do Chrome (lidos do disco, so no seu computador) ----
 function chromeBookmarks() {
@@ -99,7 +100,7 @@ function showJarvis() {
   const lp = localPage();
   view.webContents.on('did-frame-finish-load', () => { [1500, 5000, 12000, 25000].forEach(t => setTimeout(() => { if (!injected) injectShortcuts(); }, t)); });
   injected = 0;
-  view.webContents.on('console-message', (_e, _l, msg) => { if (msg === '__JARVIS__hide') hideOthers(); else if (msg === '__JARVIS__show') showOthers(); else if (msg === '__JARVIS__chat') openChat(); });
+  view.webContents.on('console-message', (_e, _l, msg) => { if (msg === '__JARVIS__vault') pickVault(); else if (msg === '__JARVIS__hide') hideOthers(); else if (msg === '__JARVIS__show') showOthers(); else if (msg === '__JARVIS__chat') openChat(); });
   if (lp) {
     const go = () => { setStamp(lp); view.webContents.loadFile(lp); };
     if (cfg.vault && fs.existsSync(path.join(cfg.vault, '.git'))) require('child_process').execFile('git', ['-C', cfg.vault, 'pull', '--ff-only'], { timeout: 15000 }, () => go()); else go();
@@ -359,7 +360,7 @@ function buildMenu() {
       { label: 'Editar botoes (abre config.json)', click: () => { if (!fs.existsSync(cfgPath())) saveCfg(cfg); shell.openPath(cfgPath()); } },
       { label: 'Recarregar', accelerator: 'CmdOrCtrl+R', click: () => view && view.webContents.reload() },
       { label: 'Mostrar/esconder dock', click: () => { cfg.dock = !(cfg.dock === true); saveCfg(cfg); win.webContents.send('dock', dockW() > 0); layout(); } },
-      { label: 'Escolher vault do Obsidian...', click: async () => { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: 'Escolha a pasta do vault do Obsidian' }); if (r.canceled || !r.filePaths[0]) return; cfg = Object.assign(cfg || defaults(), { vault: r.filePaths[0] }); saveCfg(cfg); showJarvis(); } },
+      { label: 'Escolher vault do Obsidian...', click: () => pickVault() },
       { label: 'Ponte com o Claude (arquivos)...', click: () => openBridge() },
       { label: 'Procurar atualizacao', click: () => { cfg.skipVersion = ''; saveCfg(cfg); checkUpdate(); } },
       { label: 'Esconder minhas abas  (Cmd+Alt+H)', click: () => hideOthers() },

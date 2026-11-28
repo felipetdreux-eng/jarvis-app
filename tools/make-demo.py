@@ -46,6 +46,7 @@ s=re.sub(r'(<script id="data" type="application/json">).*?(</script>)',lambda m:
 # projetos genericos
 a=s.index("var P=["); b=s.index("],o=document.getElementById('prj')")
 s=s[:a]+'var P=[{"nome":"Estudar","urls":["https://claude.ai","https://www.youtube.com"]},{"nome":"Trabalho","urls":["https://mail.google.com","https://drive.google.com"]}'+s[b:]
+s=s.replace('<button class="btn" id="tpl"','<button class="btn" id="vb" aria-label="Escolher pasta do Obsidian" onclick="console.log(\'__JARVIS__vault\')">meu Obsidian</button>\n    <button class="btn" id="tpl"',1)
 s=s.replace("Você é o Jarvis do Felipe.","Você é o Jarvis, assistente pessoal do usuário.")
 s=s.replace("Onde ele está hoje: '+where(now)+'.","")
 a=s.index("function where(d){"); b=s.index("\n",s.index("return casa('pai')}",a))
